@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ShapeShot: screenshot any shape, on Mac and Windows</title>
+<meta name="description" content="ShapeShot is a free, native app for Mac and Windows that takes screenshots in any shape. Draw a freehand outline or use a rectangle, ellipse, polygon, star or heart, and get a transparent PNG." />
+<meta property="og:title" content="ShapeShot: screenshot any shape" />
+<meta property="og:description" content="Draw any outline on your screen and get a transparent PNG. Free for Mac and Windows." />
+<meta property="og:image" content="logo.png" />
+<link rel="icon" type="image/png" href="favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #ebe9e1;
+    --ink: #0a0a0a;
+    --ink-soft: #6a6a64;
+    --cream: #f6f3eb;
+    --cream-2: #f1ede2;
+    --line: #e2ddcc;
+    --cream-deep: #ddd5bf;
+    --mint: #c8ecc8;
+    --mint-deep: #95c598;
+    --yellow: #fde351;
+    --yellow-light: #ffe760;
+    --yellow-deep: #f7d130;
+    --yellow-line: #d8b020;
+    --purple: #dcd0ee;
+    --purple-deep: #ab9bd0;
+    --squish: 30% / 200%;
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --card-shadow: 0 1px 0 var(--cream-deep), 0 18px 40px -24px rgba(60, 50, 10, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+    font-family: "Funnel Display", system-ui, sans-serif;
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: inherit; }
+  img, svg { display: block; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px); }
+  .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; border-radius: 8px; z-index: 100; }
+  .skip:focus { left: 8px; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 0.85rem 1.35rem;
+    border: none; border-radius: var(--squish);
+    font: 600 16px/1.1 "Funnel Display", system-ui, sans-serif;
+    color: rgba(0, 0, 0, 0.84); text-decoration: none; white-space: nowrap; cursor: pointer;
+    background: linear-gradient(180deg, var(--yellow-light) 0%, var(--yellow) 55%, var(--yellow-deep) 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2), 0 2px 0 var(--yellow-line), 0 10px 20px -8px rgba(184, 146, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    transition: border-radius 0.3s ease, transform 0.25s var(--spring), box-shadow 0.2s ease;
+  }
+  .btn:hover { border-radius: 10% / 200%; transform: translateY(-1px); }
+  .btn:active { border-radius: 20% / 200%; transform: translateY(1px); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2), 0 0 0 var(--yellow-line), 0 4px 10px -4px rgba(184, 146, 0, 0.5); }
+  .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn .sub { font-weight: 500; font-size: 12px; opacity: 0.6; }
+  .btn.light {
+    background: linear-gradient(180deg, #fff 0%, var(--cream) 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 2px 0 var(--cream-deep), 0 10px 20px -10px rgba(0, 0, 0, 0.25), inset 0 1px 0 #fff;
+  }
+  .btn.dark {
+    color: #fff;
+    background: linear-gradient(180deg, #2b2b2b 0%, #0a0a0a 100%);
+    box-shadow: 0 0 0 1px #000, 0 2px 0 #000, 0 10px 20px -8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .btn.sm { padding: 0.6rem 1rem; font-size: 14px; }
+
+  /* Selection frame: on hover, four dots fly out to the corners and a dashed
+     outline appears, like selecting the button with ShapeShot. */
+  .frame { position: relative; display: inline-flex; padding: 0.7rem 0.75rem; border-radius: 6px; transition: background-color 0.6s ease; }
+  .frame::before {
+    content: ""; position: absolute; inset: 0; border-radius: 4px;
+    border: 1px dashed rgba(0, 0, 0, 0.45);
+    opacity: 0; transform: scale(0.7, 0.4); transition: transform 0.4s var(--spring), opacity 0.25s ease;
+    pointer-events: none;
+  }
+  .frame .dot {
+    position: absolute; width: 7px; height: 7px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 0 1.5px var(--ink);
+    top: 50%; left: 50%; opacity: 0; pointer-events: none;
+    transition: top 0.4s var(--spring), left 0.4s var(--spring), opacity 0.2s ease;
+  }
+  .frame:hover, .frame:focus-within { background-color: rgba(253, 227, 81, 0.18); }
+  .frame:hover::before, .frame:focus-within::before { opacity: 1; transform: none; }
+  .frame:hover .dot, .frame:focus-within .dot { opacity: 1; }
+  .frame:hover .d1, .frame:focus-within .d1 { top: -3.5px; left: -3.5px; }
+  .frame:hover .d2, .frame:focus-within .d2 { top: -3.5px; left: calc(100% - 3.5px); transition-delay: 0.05s; }
+  .frame:hover .d3, .frame:focus-within .d3 { top: calc(100% - 3.5px); left: calc(100% - 3.5px); transition-delay: 0.1s; }
+  .frame:hover .d4, .frame:focus-within .d4 { top: calc(100% - 3.5px); left: -3.5px; transition-delay: 0.15s; }
+
+  /* ---------- Nav ---------- */
+  .nav { position: fixed; top: 16px; left: 0; right: 0; z-index: 50; display: flex; justify-content: center; pointer-events: none; padding: 0 12px; }
+  .nav-pill {
+    pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 6px;
+    border-radius: 999px; color: #fff;
+    background: linear-gradient(180deg, #1c1c1c 0%, #0a0a0a 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 #000, 0 14px 30px -10px rgba(0, 0, 0, 0.45);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 2px 14px 2px 4px; font-weight: 700; font-size: 17px; text-decoration: none; letter-spacing: -0.01em; }
+  .brand img { width: 32px; height: 32px; }
+  .nav-links { display: flex; }
+  .nav-links a { color: rgba(255, 255, 255, 0.7); text-decoration: none; font-size: 14px; padding: 8px 13px; border-radius: 999px; transition: color 0.2s, background 0.2s; }
+  .nav-links a:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+  .nav .btn { border-radius: 999px; }
+  @media (max-width: 780px) { .nav-links { display: none; } }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    margin: 100px auto 0; max-width: 1280px;
+    background: #fff; border-radius: 32px;
+    box-shadow: 0 18px 70px -14px rgba(92, 82, 24, 0.22), 0 40px 90px -40px rgba(15, 15, 15, 0.3), inset 0 -14px 26px -6px rgba(92, 82, 30, 0.1);
+    display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px);
+    padding: clamp(28px, 5vw, 64px); align-items: center;
+  }
+  @media (max-width: 980px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+  .badge {
+    display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px;
+    border-radius: 999px; background: var(--cream); box-shadow: inset 0 0 0 1px var(--line);
+    font-size: 13px; color: var(--ink-soft);
+  }
+  .badge b { background: var(--mint); color: #1d4d20; padding: 3px 9px; border-radius: 999px; font: 600 11px "JetBrains Mono", monospace; letter-spacing: 0.02em; }
+  h1 {
+    font-weight: 800; font-size: clamp(46px, 6.4vw, 94px); line-height: 0.95; letter-spacing: -0.045em;
+    margin: 24px 0 26px;
+  }
+  .lasso-word { position: relative; display: inline-block; white-space: nowrap; padding: 0 0.06em; }
+  .lasso-word svg { position: absolute; left: -7%; top: -16%; width: 114%; height: 136%; overflow: visible; pointer-events: none; }
+  .lasso-word .fill { fill: var(--yellow); opacity: 0.55; }
+  .lasso-word .ants { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; animation: ants 0.9s linear infinite; }
+  .lasso-word span { position: relative; }
+  .hero-desc { font-size: 18px; color: var(--ink-soft); max-width: 470px; }
+  .hero-ctas { display: flex; flex-wrap: wrap; gap: 0; margin: 30px 0 18px -12px; }
+  .hero-ctas .btn { padding: 0.85rem 1.05rem; }
+  .hero-ctas .frame { padding: 0.7rem 0.6rem; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; font-size: 13px; color: var(--ink-soft); }
+  .hero-meta li { display: flex; align-items: center; gap: 7px; }
+  .hero-meta svg { width: 15px; height: 15px; color: #3c8f43; }
+
+  .stage {
+    position: relative; border-radius: 24px; background: var(--cream);
+    box-shadow: inset 0 0 0 1px var(--line); padding: clamp(8px, 1.4vw, 16px);
+  }
+  .stage svg { width: 100%; height: auto; border-radius: 16px; }
+  .stage-caption { display: flex; justify-content: space-between; gap: 12px; padding: 12px 6px 2px; font-size: 12px; color: var(--ink-soft); }
+  .stage-caption .live { display: inline-flex; align-items: center; gap: 6px; }
+  .stage-caption .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3fbf5a; box-shadow: 0 0 0 3px rgba(63, 191, 90, 0.2); }
+
+  /* ---------- Sections ---------- */
+  section { scroll-margin-top: 90px; }
+  .section { padding-top: clamp(90px, 11vw, 140px); }
+  .section-head { max-width: 780px; margin-bottom: 44px; }
+  .section-head.center { margin-left: auto; margin-right: auto; text-align: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
+    font: 500 12px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft);
+  }
+  .eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--yellow-deep); box-shadow: 0 0 0 1px var(--yellow-line); }
+  h2 { font-weight: 800; font-size: clamp(38px, 5.4vw, 76px); line-height: 0.98; letter-spacing: -0.04em; }
+  h2 .mark { background: linear-gradient(transparent 58%, var(--yellow) 58%, var(--yellow) 92%, transparent 92%); padding: 0 0.06em; }
+  .section-head p { margin-top: 20px; font-size: 18px; color: var(--ink-soft); max-width: 600px; }
+  .section-head.center p { margin-left: auto; margin-right: auto; }
+
+  .card { background: #fff; border-radius: 26px; box-shadow: var(--card-shadow); }
+
+  /* Shapes */
+  .shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 900px) { .shapes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .shapes { grid-template-columns: 1fr; } }
+  .shape-card { padding: 12px; transition: transform 0.35s var(--spring); }
+  .shape-card:hover { transform: translateY(-4px) rotate(-0.4deg); }
+  .shape-card svg { width: 100%; height: auto; border-radius: 16px; }
+  .shape-meta { display: flex; align-items: flex-start; gap: 12px; padding: 14px 8px 8px; }
+  .shape-meta h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+  .shape-meta p { font-size: 14px; color: var(--ink-soft); }
+
+  kbd {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 8px;
+    font: 600 13px "JetBrains Mono", monospace; color: var(--ink);
+    background: linear-gradient(180deg, #fff, var(--cream-2)); border-radius: 8px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14), 0 2px 0 var(--cream-deep);
+  }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
+  .step { padding: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .step-num { font: 600 13px "JetBrains Mono", monospace; color: var(--ink-soft); }
+  .step h3 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .step p { color: var(--ink-soft); font-size: 15px; }
+  .step-art { margin-top: auto; border-radius: 18px; background: var(--cream); box-shadow: inset 0 0 0 1px var(--line); aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; position: relative; }
+  .step-art svg { width: 100%; height: 100%; }
+
+  .keys { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .keys .row { display: flex; gap: 10px; align-items: center; }
+  .keycap {
+    width: 74px; height: 74px; border-radius: 16px; display: grid; place-items: center;
+    font: 600 30px "Funnel Display", system-ui; color: var(--ink);
+    background: linear-gradient(180deg, #fff 0%, var(--cream-2) 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 5px 0 var(--cream-deep), 0 12px 18px -10px rgba(0, 0, 0, 0.35);
+    animation: press 3.2s ease-in-out infinite;
+  }
+  .keycap:nth-child(2) { animation-delay: 0.12s; }
+  .keycap:nth-child(3) { animation-delay: 0.24s; background: linear-gradient(180deg, var(--yellow-light), var(--yellow-deep)); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 5px 0 var(--yellow-line), 0 12px 18px -10px rgba(0, 0, 0, 0.35); }
+  @keyframes press { 0%, 60%, 100% { transform: none; } 70%, 85% { transform: translateY(4px); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 1px 0 var(--cream-deep); } }
+  .keys .alt { font-size: 13px; color: var(--ink-soft); }
+  .frozen-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+    background: #0a0a0a; color: #fff; font: 500 12px "JetBrains Mono", monospace;
+    animation: chip 3.2s ease-in-out infinite;
+  }
+  @keyframes chip { 0%, 70% { opacity: 0; transform: translateY(6px); } 78%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+  /* Bento */
+  .bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; }
+  .bento .card { padding: 26px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .bento h3 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .bento p { color: var(--ink-soft); font-size: 15px; max-width: 460px; }
+  .span-3 { grid-column: span 3; } .span-2 { grid-column: span 2; } .span-6 { grid-column: span 6; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .span-3, .span-2, .span-6 { grid-column: auto; } }
+  .bento-art { margin-top: 12px; border-radius: 18px; background: var(--cream); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .bento-art svg { width: 100%; height: auto; }
+  .card.yellow { background: linear-gradient(180deg, #fff6b8, var(--yellow)); }
+  .card.mint { background: linear-gradient(180deg, #e6f8e6, var(--mint)); }
+  .card.purple { background: linear-gradient(180deg, #f2ecfa, var(--purple)); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 14px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.75); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); font: 500 13px "JetBrains Mono", monospace; }
+  .shortcut-list { list-style: none; display: grid; gap: 9px; margin-top: auto; padding-top: 14px; }
+  .shortcut-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; padding-bottom: 9px; border-bottom: 1px dashed rgba(0, 0, 0, 0.14); }
+  .shortcut-list li:last-child { border-bottom: none; padding-bottom: 0; }
+  .shortcut-list span:last-child { display: flex; gap: 4px; }
+  .big-icon { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: #0a0a0a; color: #fff; margin-bottom: 8px; }
+  .big-icon svg { width: 26px; height: 26px; }
+
+  /* Download */
+  .downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 860px) { .downloads { grid-template-columns: 1fr; } }
+  .dl { padding: clamp(24px, 3vw, 36px); display: flex; flex-direction: column; gap: 18px; position: relative; }
+  .dl.recommended { box-shadow: 0 0 0 2px var(--ink), var(--card-shadow); }
+  .dl .tag { position: absolute; top: 22px; right: 22px; display: none; padding: 4px 10px; border-radius: 999px; background: var(--ink); color: #fff; font: 600 11px "JetBrains Mono", monospace; }
+  .dl.recommended .tag { display: inline-block; }
+  .os { display: flex; align-items: center; gap: 14px; }
+  .os-icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
+  .os-icon svg { width: 28px; height: 28px; }
+  .dl h3 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .dl .req { font-size: 14px; color: var(--ink-soft); }
+  .dl .btn { align-self: flex-start; }
+  .dl .frame { margin-left: -12px; align-self: flex-start; }
+  .first-run { background: var(--cream); border-radius: 16px; padding: 18px 20px; box-shadow: inset 0 0 0 1px var(--line); }
+  .first-run h4 { font: 600 12px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); margin-bottom: 10px; }
+  .first-run ol { padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+  .first-run b { font-weight: 600; }
+
+  /* FAQ */
+  .faq { max-width: 860px; margin: 0 auto; display: grid; gap: 10px; }
+  .faq details { background: #fff; border-radius: 18px; box-shadow: var(--card-shadow); padding: 4px 22px; }
+  .faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font: 500 22px "JetBrains Mono", monospace; color: var(--ink-soft); transition: transform 0.3s var(--spring); }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { padding: 0 0 18px; color: var(--ink-soft); max-width: 700px; }
+
+  /* CTA */
+  .cta {
+    margin-top: clamp(90px, 11vw, 140px); border-radius: 32px; padding: clamp(36px, 6vw, 80px);
+    background: #0a0a0a; color: #fff; text-align: center; position: relative; overflow: hidden;
+  }
+  .cta h2 { color: #fff; }
+  .cta h2 .mark { background: none; color: var(--yellow); }
+  .cta p { color: rgba(255, 255, 255, 0.65); margin: 20px auto 30px; max-width: 520px; font-size: 18px; }
+  .cta .btns { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; position: relative; }
+  .cta-lasso { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.5; }
+  .cta-lasso path { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; stroke-dasharray: 8 8; animation: ants 1.4s linear infinite; }
+
+  footer { padding: 56px 0 40px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; font-size: 14px; color: var(--ink-soft); }
+  footer .brand { color: var(--ink); padding-left: 0; }
+  footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+  footer nav a { text-decoration: none; }
+  footer nav a:hover { color: var(--ink); }
+
+  /* Shared illustration styles */
+  .ants { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 6 5; stroke-linejoin: round; stroke-linecap: round; animation: ants 0.6s linear infinite; }
+  .ants-shadow { fill: none; stroke: rgba(0, 0, 0, 0.55); stroke-width: 4; stroke-linejoin: round; }
+  @keyframes ants { to { stroke-dashoffset: -22; } }
+
+  .reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- Shared artwork: a small landscape in the logo's colours, reused by every illustration. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1877ff" /><stop offset="1" stop-color="#8fd3ff" />
+    </linearGradient>
+    <linearGradient id="g-hill-a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9a6bff" /><stop offset="1" stop-color="#5a36f0" />
+    </linearGradient>
+    <linearGradient id="g-hill-b" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff4fbf" /><stop offset="0.55" stop-color="#ff8a5c" /><stop offset="1" stop-color="#ffc233" />
+    </linearGradient>
+    <pattern id="g-checker" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#ffffff" /><rect width="8" height="8" fill="#e6e2d6" /><rect x="8" y="8" width="8" height="8" fill="#e6e2d6" />
+    </pattern>
+    <symbol id="land" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+      <rect width="400" height="300" fill="url(#g-sky)" />
+      <circle cx="272" cy="92" r="34" fill="#fff1c4" />
+      <path d="M0 196 C 60 150 120 140 186 182 S 300 236 400 206 V300 H0 Z" fill="url(#g-hill-a)" />
+      <path d="M0 268 C 90 236 160 180 250 156 S 360 132 400 118 V300 H0 Z" fill="url(#g-hill-b)" />
+    </symbol>
+    <filter id="f-lift" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#2a1f00" flood-opacity="0.35" />
+    </filter>
+  </defs>
+</svg>
+
+<header class="nav">
+  <div class="nav-pill">
+    <a class="brand" href="#top"><img src="logo.png" alt="" width="32" height="32" />ShapeShot</a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#shapes">Shapes</a>
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn sm" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap" id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <span class="badge"><b>v0.1 BETA</b> Free for Mac &amp; Windows</span>
+        <h1 id="hero-title">Screenshot<br /><span class="lasso-word">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path class="fill" d="M6 46 C 4 18 40 6 62 8 C 86 10 98 26 96 52 C 94 80 70 94 44 92 C 18 90 8 74 6 46 Z" />
+            <path class="ants" d="M6 46 C 4 18 40 6 62 8 C 86 10 98 26 96 52 C 94 80 70 94 44 92 C 18 90 8 74 6 46 Z" />
+          </svg><span>any shape.</span></span></h1>
+        <p class="hero-desc">Draw around exactly what you want, freehand or with a rectangle, circle, polygon, star or heart. ShapeShot cuts it out and gives you a transparent PNG you can paste anywhere.</p>
+
+        <div class="hero-ctas">
+          <span class="frame" data-os="mac"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i><i class="dot d4"></i>
+            <a class="btn" href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-macos.zip">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 2.9 2.4 1.2 0 1.6-.8 3-.8s1.8.8 3.1.7c1.3 0 2.1-1.2 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-.9-2.4-3.6zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z" /></svg>
+              Download for Mac
+            </a>
+          </span>
+          <span class="frame" data-os="win"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i><i class="dot d4"></i>
+            <a class="btn light" href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-windows-x64.exe">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.3h7.4v7.3L3 18.6zM11.4 12.3H21v8.8l-9.6-1.3z" /></svg>
+              Download for Windows
+            </a>
+          </span>
+        </div>
+
+        <ul class="hero-meta">
+          <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8.5 3 3 7-7" /></svg>Free &amp; open source</li>
+          <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8.5 3 3 7-7" /></svg>No account, nothing uploaded</li>
+          <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8.5 3 3 7-7" /></svg>Native, starts instantly</li>
+        </ul>
+      </div>
+
+      <figure class="stage" aria-label="Animation: ShapeShot freezes the screen, the user draws a shape around a photo, and the cut-out is copied as a transparent PNG.">
+        <svg id="hero-svg" viewBox="0 0 600 440" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-wall" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#c9d6ff" /><stop offset="0.5" stop-color="#e5d8ff" /><stop offset="1" stop-color="#ffe3c2" />
+            </linearGradient>
+            <clipPath id="c-photo"><rect x="64" y="100" width="280" height="200" rx="12" /></clipPath>
+            <clipPath id="c-cut"><path id="cut-shape" d="" /></clipPath>
+            <mask id="m-dim">
+              <rect width="600" height="440" fill="#fff" />
+              <path id="hole-shape" d="" fill="#000" />
+            </mask>
+          </defs>
+
+          <!-- The "screen" -->
+          <g id="scene">
+            <rect width="600" height="440" fill="url(#g-wall)" />
+            <rect x="40" y="58" width="520" height="340" rx="14" fill="#fff" />
+            <rect x="40" y="58" width="520" height="30" rx="14" fill="#f4f1e8" />
+            <rect x="40" y="76" width="520" height="12" fill="#f4f1e8" />
+            <circle cx="60" cy="73" r="5" fill="#ff6159" /><circle cx="77" cy="73" r="5" fill="#ffbd2e" /><circle cx="94" cy="73" r="5" fill="#28c941" />
+            <rect x="250" y="69" width="100" height="8" rx="4" fill="#ddd7c7" />
+            <g clip-path="url(#c-photo)"><use href="#land" x="64" y="100" width="280" height="200" /></g>
+            <rect x="64" y="314" width="210" height="10" rx="5" fill="#e3ded0" />
+            <rect x="64" y="332" width="150" height="10" rx="5" fill="#ece8dc" />
+            <rect x="64" y="350" width="180" height="10" rx="5" fill="#ece8dc" />
+            <rect x="366" y="102" width="150" height="14" rx="7" fill="#0a0a0a" />
+            <rect x="366" y="128" width="170" height="8" rx="4" fill="#e3ded0" />
+            <rect x="366" y="144" width="130" height="8" rx="4" fill="#ece8dc" />
+            <rect x="366" y="160" width="150" height="8" rx="4" fill="#ece8dc" />
+            <rect x="366" y="186" width="170" height="122" rx="12" fill="#f6f3eb" />
+            <rect x="384" y="262" width="18" height="32" rx="4" fill="#ab9bd0" />
+            <rect x="410" y="238" width="18" height="56" rx="4" fill="#95c598" />
+            <rect x="436" y="250" width="18" height="44" rx="4" fill="#ab9bd0" />
+            <rect x="462" y="214" width="18" height="80" rx="4" fill="#f7d130" />
+            <rect x="488" y="226" width="18" height="68" rx="4" fill="#95c598" />
+            <rect x="384" y="200" width="70" height="8" rx="4" fill="#ddd7c7" />
+            <rect x="366" y="324" width="96" height="32" rx="10" fill="#fde351" />
+          </g>
+
+          <!-- Freeze + selection -->
+          <rect id="dim" width="600" height="440" fill="#0a0a0a" opacity="0" mask="url(#m-dim)" style="transition: opacity .35s ease" />
+          <g id="toolbar" opacity="0" style="transition: opacity .3s ease">
+            <rect x="207" y="12" width="186" height="34" rx="12" fill="#1b1b1b" />
+            <rect id="tool-hi" x="212" y="17" width="26" height="24" rx="7" fill="#fde351" style="transition: x .35s cubic-bezier(.34,1.56,.64,1)" />
+            <g id="tool-icons" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"></g>
+          </g>
+          <g id="frozen" opacity="0" style="transition: opacity .3s ease">
+            <rect x="236" y="54" width="128" height="22" rx="11" fill="#0a0a0a" />
+            <text x="300" y="69" text-anchor="middle" fill="#fff" font-family="JetBrains Mono, monospace" font-size="10.5">❄ screen frozen</text>
+          </g>
+          <path id="draw-shadow" class="ants-shadow" d="" />
+          <path id="draw-line" d="" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <path id="sel-shadow" class="ants-shadow" d="" opacity="0" />
+          <path id="sel-ants" class="ants" d="" opacity="0" />
+
+          <g id="actionbar" opacity="0" style="transition: opacity .25s ease">
+            <rect x="-86" y="0" width="172" height="28" rx="9" fill="#1b1b1b" />
+            <rect id="copy-btn" x="-82" y="4" width="62" height="20" rx="6" fill="#fde351" />
+            <text x="-51" y="18" text-anchor="middle" font-family="Funnel Display, system-ui" font-weight="700" font-size="11" fill="#0a0a0a">Copy ⏎</text>
+            <text x="8" y="18" text-anchor="middle" font-family="Funnel Display, system-ui" font-size="11" fill="#fff">Save</text>
+            <text x="56" y="18" text-anchor="middle" font-family="Funnel Display, system-ui" font-size="11" fill="#fff">Redraw</text>
+          </g>
+
+          <!-- Where the copy lands: a transparent canvas -->
+          <g id="paste" opacity="0" style="transition: opacity .3s ease">
+            <rect x="396" y="238" width="176" height="160" rx="14" fill="url(#g-checker)" stroke="#0a0a0a" stroke-opacity=".12" filter="url(#f-lift)" />
+            <text x="408" y="388" font-family="JetBrains Mono, monospace" font-size="10" fill="#6a6a64">shape.png</text>
+          </g>
+          <g id="cut-move" filter="url(#f-lift)" style="transform-origin: 0 0; transform-box: view-box">
+            <g id="cut" opacity="0" clip-path="url(#c-cut)"><use href="#scene" /></g>
+          </g>
+          <g id="toast" opacity="0" style="transition: opacity .3s ease">
+            <rect x="392" y="404" width="184" height="26" rx="13" fill="#0a0a0a" />
+            <text x="484" y="421" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#fff">✓ copied · transparent PNG</text>
+          </g>
+
+          <g id="cursor" style="transform: translate(520px, 380px)">
+            <path d="M0 0 L0 18 L4.8 13.6 L8 21 L11.2 19.6 L8.1 12.6 L14 12.4 Z" fill="#fff" stroke="#0a0a0a" stroke-width="1.4" stroke-linejoin="round" />
+          </g>
+        </svg>
+        <figcaption class="stage-caption"><span class="live">Live demo</span><span class="mono" id="stage-label">freehand</span></figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <!-- Shapes -->
+  <section class="section" id="shapes" aria-labelledby="shapes-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Six ways to cut</span>
+        <h2 id="shapes-title">Rectangles are <span class="mark">so last decade.</span></h2>
+        <p>Pick a tool from the toolbar or press its number. Hold Shift to keep proportions perfect.</p>
+      </div>
+      <div class="shapes" id="shape-grid"></div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="eyebrow">How it works</span>
+        <h2 id="how-title">Three seconds, <span class="mark">start to paste.</span></h2>
+        <p>No editor, no crop step. The screen freezes, you draw, and the cut-out is already on your clipboard.</p>
+      </div>
+      <div class="steps">
+        <article class="card step reveal">
+          <span class="step-num">01</span>
+          <h3>Press the shortcut</h3>
+          <p>The screen freezes instantly, so even a playing video holds still while you draw.</p>
+          <div class="step-art">
+            <div class="keys">
+              <div class="row"><span class="keycap">⌃</span><span class="keycap">⇧</span><span class="keycap">S</span></div>
+              <span class="frozen-chip">❄ screen frozen</span>
+              <span class="alt">On Windows: <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd></span>
+            </div>
+          </div>
+        </article>
+        <article class="card step reveal">
+          <span class="step-num">02</span>
+          <h3>Draw your shape</h3>
+          <p>Trace any outline with the mouse. ShapeShot smooths out shaky lines as you go.</p>
+          <div class="step-art">
+            <svg viewBox="0 0 400 300" aria-hidden="true">
+              <defs>
+                <mask id="m-step2"><rect width="400" height="300" fill="#fff" /><path class="step2-hole" d="" fill="#000" /></mask>
+              </defs>
+              <use href="#land" width="400" height="300" />
+              <rect width="400" height="300" fill="#0a0a0a" mask="url(#m-step2)" class="step2-dim" />
+              <path class="step2-line" d="" pathLength="1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </article>
+        <article class="card step reveal">
+          <span class="step-num">03</span>
+          <h3>Paste anywhere</h3>
+          <p>Press Enter to copy, or Save for a PNG file. Only your shape comes along, with no background.</p>
+          <div class="step-art">
+            <svg viewBox="0 0 400 300" aria-hidden="true">
+              <defs><clipPath id="c-heart-step"><path class="heart-step" d="" /></clipPath></defs>
+              <rect x="40" y="26" width="320" height="248" rx="18" fill="#fff" stroke="#e2ddcc" />
+              <circle cx="72" cy="58" r="14" fill="#dcd0ee" />
+              <rect x="94" y="46" width="150" height="26" rx="13" fill="#f1ede2" />
+              <circle cx="328" cy="118" r="14" fill="#c8ecc8" />
+              <g filter="url(#f-lift)"><g clip-path="url(#c-heart-step)"><use href="#land" x="150" y="92" width="160" height="120" /></g></g>
+              <rect x="94" y="228" width="186" height="28" rx="14" fill="#f6f3eb" stroke="#e2ddcc" />
+              <text x="108" y="246" font-family="JetBrains Mono, monospace" font-size="11" fill="#6a6a64">⌘V / Ctrl+V</text>
+            </svg>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow">Small app, sharp edges</span>
+        <h2 id="features-title">Everything a screenshot <span class="mark">should've been.</span></h2>
+      </div>
+      <div class="bento">
+        <article class="card span-3 reveal">
+          <h3>Truly transparent</h3>
+          <p>Everything outside your shape is see-through, so the cut-out sits cleanly on slides, docs, chats and designs.</p>
+          <div class="bento-art">
+            <svg viewBox="0 0 520 240" aria-hidden="true">
+              <defs><clipPath id="c-star-feature"><path class="star-feature" d="" /></clipPath></defs>
+              <rect width="520" height="240" fill="url(#g-checker)" />
+              <g filter="url(#f-lift)"><g clip-path="url(#c-star-feature)"><use href="#land" x="150" y="10" width="220" height="220" /></g></g>
+              <rect x="14" y="204" width="150" height="24" rx="12" fill="#0a0a0a" />
+              <text x="89" y="220" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#fff">PNG · with alpha</text>
+            </svg>
+          </div>
+        </article>
+        <article class="card span-3 reveal">
+          <h3>Steady hand not required</h3>
+          <p>Your freehand line is smoothed as you draw, so wobbly mouse strokes become clean, confident curves.</p>
+          <div class="bento-art">
+            <svg viewBox="0 0 520 240" aria-hidden="true" id="smooth-art">
+              <path id="jitter" d="" fill="none" stroke="#b9b2a0" stroke-width="2" stroke-linejoin="round" />
+              <path id="smooth" d="" fill="none" stroke="#0a0a0a" stroke-width="3.5" stroke-linecap="round" />
+              <text x="24" y="40" font-family="JetBrains Mono, monospace" font-size="11" fill="#8f8a7a">your hand</text>
+              <text x="24" y="214" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0a">ShapeShot</text>
+            </svg>
+          </div>
+        </article>
+        <article class="card span-2 yellow reveal">
+          <h3>Every monitor</h3>
+          <p>All your screens freeze together. Draw on whichever one has what you need.</p>
+          <div class="bento-art" style="background: rgba(255,255,255,.55)">
+            <svg viewBox="0 0 320 180" aria-hidden="true">
+              <defs>
+                <mask id="m-mon"><rect width="320" height="180" fill="#fff" /><ellipse cx="96" cy="72" rx="44" ry="32" fill="#000" /></mask>
+                <clipPath id="c-mon1"><rect x="24" y="28" width="150" height="96" rx="6" /></clipPath>
+                <clipPath id="c-mon2"><rect x="186" y="44" width="110" height="80" rx="6" /></clipPath>
+              </defs>
+              <g clip-path="url(#c-mon1)"><use href="#land" x="24" y="28" width="150" height="96" /><rect x="24" y="28" width="150" height="96" fill="#0a0a0a" opacity=".45" mask="url(#m-mon)" /></g>
+              <rect x="24" y="28" width="150" height="96" rx="6" fill="none" stroke="#0a0a0a" stroke-width="5" />
+              <ellipse class="ants" cx="96" cy="72" rx="44" ry="32" />
+              <rect x="88" y="128" width="22" height="16" fill="#0a0a0a" /><rect x="70" y="144" width="58" height="6" rx="3" fill="#0a0a0a" />
+              <g clip-path="url(#c-mon2)"><use href="#land" x="186" y="44" width="110" height="80" /><rect x="186" y="44" width="110" height="80" fill="#0a0a0a" opacity=".45" /></g>
+              <rect x="186" y="44" width="110" height="80" rx="6" fill="none" stroke="#0a0a0a" stroke-width="5" />
+              <rect x="232" y="128" width="18" height="16" fill="#0a0a0a" /><rect x="218" y="144" width="46" height="6" rx="3" fill="#0a0a0a" />
+            </svg>
+          </div>
+        </article>
+        <article class="card span-2 reveal">
+          <h3>Keyboard first</h3>
+          <p>Every action has a key, so your hand never has to leave the mouse for long.</p>
+          <ul class="shortcut-list">
+            <li><span>Switch tool</span><span><kbd>1</kbd><kbd>…</kbd><kbd>6</kbd></span></li>
+            <li><span>Copy</span><span><kbd>⏎</kbd></span></li>
+            <li><span>Save as PNG</span><span><kbd>⌘</kbd><kbd>S</kbd></span></li>
+            <li><span>Redraw</span><span><kbd>R</kbd></span></li>
+            <li><span>Cancel</span><span><kbd>Esc</kbd></span></li>
+          </ul>
+        </article>
+        <article class="card span-2 mint reveal">
+          <div class="big-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></div>
+          <h3>Private by design</h3>
+          <p>No account, no cloud, no tracking. Your screenshots never leave your computer.</p>
+        </article>
+        <article class="card span-6 purple reveal">
+          <h3>Truly native on both systems</h3>
+          <p>Built separately for each platform instead of wrapping a web page, so it opens instantly, stays tiny and feels at home.</p>
+          <div class="chips">
+            <span class="chip">macOS · Swift</span><span class="chip">AppKit</span><span class="chip">ScreenCaptureKit</span>
+            <span class="chip">Windows · C#</span><span class="chip">WPF</span><span class="chip">.NET 8</span>
+            <span class="chip">Retina &amp; high-DPI aware</span><span class="chip">Apple Silicon + Intel</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section class="section" id="download" aria-labelledby="download-title">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="eyebrow">Download</span>
+        <h2 id="download-title">Get ShapeShot. <span class="mark">It's free.</span></h2>
+        <p>One small download, nothing to sign up for. It runs from your menu bar or system tray.</p>
+      </div>
+      <div class="downloads">
+        <article class="card dl reveal" id="dl-mac">
+          <span class="tag">YOUR SYSTEM</span>
+          <div class="os">
+            <span class="os-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 2.9 2.4 1.2 0 1.6-.8 3-.8s1.8.8 3.1.7c1.3 0 2.1-1.2 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-.9-2.4-3.6zM14.1 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z" /></svg></span>
+            <div><h3>ShapeShot for Mac</h3><div class="req">macOS 14 Sonoma or later · Apple Silicon &amp; Intel</div></div>
+          </div>
+          <span class="frame"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i><i class="dot d4"></i>
+            <a class="btn" href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-macos.zip">Download for Mac <span class="sub">.zip</span></a>
+          </span>
+          <div class="first-run">
+            <h4>First launch</h4>
+            <ol>
+              <li>Unzip and drag <b>ShapeShot</b> into <b>Applications</b>.</li>
+              <li>If macOS says it can't be opened, go to <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li>
+              <li>Allow <b>Screen Recording</b> when asked, then reopen ShapeShot.</li>
+              <li>Press <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>S</kbd> and draw.</li>
+            </ol>
+          </div>
+        </article>
+        <article class="card dl reveal" id="dl-win">
+          <span class="tag">YOUR SYSTEM</span>
+          <div class="os">
+            <span class="os-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.3h7.4v7.3L3 18.6zM11.4 12.3H21v8.8l-9.6-1.3z" /></svg></span>
+            <div><h3>ShapeShot for Windows</h3><div class="req">Windows 10 or 11 · 64-bit · no install needed</div></div>
+          </div>
+          <span class="frame"><i class="dot d1"></i><i class="dot d2"></i><i class="dot d3"></i><i class="dot d4"></i>
+            <a class="btn" href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-windows-x64.exe">Download for Windows <span class="sub">.exe</span></a>
+          </span>
+          <div class="first-run">
+            <h4>First launch</h4>
+            <ol>
+              <li>Run <b>ShapeShot.exe</b>. It's one file, with nothing to install.</li>
+              <li>If you see "Windows protected your PC", click <b>More info → Run anyway</b>.</li>
+              <li>ShapeShot appears in the system tray, next to the clock.</li>
+              <li>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd> and draw.</li>
+            </ol>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <span class="eyebrow">FAQ</span>
+        <h2 id="faq-title">Questions, <span class="mark">answered.</span></h2>
+      </div>
+      <div class="faq">
+        <details class="reveal"><summary>Is ShapeShot really free?</summary><p>Yes. It's free and open source, with no trial, no watermark and no account.</p></details>
+        <details class="reveal"><summary>Does it upload my screenshots anywhere?</summary><p>No. Everything happens on your computer. The image goes to your clipboard or to a file you choose, and nowhere else.</p></details>
+        <details class="reveal"><summary>Why does my Mac ask for Screen Recording permission?</summary><p>macOS asks for this for every app that can capture the screen. ShapeShot only grabs a single still frame when you press the shortcut. It never records video or audio.</p></details>
+        <details class="reveal"><summary>Why do I see a security warning on first launch?</summary><p>ShapeShot is a new app and isn't signed with paid Apple or Microsoft certificates yet, so both systems show a one-time warning. The steps in the download section get you past it.</p></details>
+        <details class="reveal"><summary>What happens to the area outside my shape?</summary><p>It becomes fully transparent. Apps that support transparency, like Keynote, PowerPoint, Word, Figma and most browsers, show only your shape.</p></details>
+        <details class="reveal"><summary>Can I make my own shapes?</summary><p>Not yet. Saving your own reusable shapes is the next feature on the list.</p></details>
+        <details class="reveal"><summary>Is there a Linux or mobile version?</summary><p>Not right now. ShapeShot is built natively for macOS and Windows first.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="cta reveal" aria-labelledby="cta-title">
+      <svg class="cta-lasso" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M60 210 C 40 80 260 30 500 40 C 760 50 960 90 940 220 C 920 350 700 380 480 370 C 240 360 80 330 60 210 Z" />
+      </svg>
+      <h2 id="cta-title">Stop cropping <span class="mark">rectangles.</span></h2>
+      <p>Draw exactly what you mean and paste it anywhere.</p>
+      <div class="btns">
+        <a class="btn" href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-macos.zip">Download for Mac</a>
+        <a class="btn light" href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-windows-x64.exe">Download for Windows</a>
+      </div>
+    </section>
+
+    <footer>
+      <a class="brand" href="#top"><img src="logo.png" alt="" width="32" height="32" />ShapeShot</a>
+      <nav aria-label="Footer">
+        <a href="#shapes">Shapes</a>
+        <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/asil-eng/shapeshot">GitHub</a>
+      </nav>
+      <span>© <span id="year">2026</span> ShapeShot</span>
+    </footer>
+  </div>
+</main>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------- Shape geometry (same shapes as the app; SVG coordinates, y down) ----------
+  const fmt = n => Math.round(n * 10) / 10;
+
+  function closedCurve(pts) {
+    // Catmull-Rom spline through the points, as cubic Béziers.
+    const n = pts.length;
+    let d = `M${fmt(pts[0][0])} ${fmt(pts[0][1])}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${fmt(c1[0])} ${fmt(c1[1])} ${fmt(c2[0])} ${fmt(c2[1])} ${fmt(p2[0])} ${fmt(p2[1])}`;
+    }
+    return d + " Z";
+  }
+
+  const BLOB = [[0.08, 0.5], [0.12, 0.2], [0.34, 0.04], [0.62, 0.06], [0.88, 0.14], [0.97, 0.42], [0.9, 0.74], [0.68, 0.94], [0.4, 0.97], [0.14, 0.84]];
+  const POLY = [[0.12, 0.3], [0.5, 0.04], [0.92, 0.22], [0.84, 0.86], [0.38, 0.96], [0.04, 0.7]];
+
+  const SHAPES = {
+    freehand: { title: "Freehand", key: "1", hint: "Hold and draw around anything.",
+      path: (x, y, w, h) => closedCurve(BLOB.map(([u, v]) => [x + u * w, y + v * h])) },
+    rectangle: { title: "Rectangle", key: "2", hint: "Drag. Shift makes a square.",
+      path: (x, y, w, h) => `M${x} ${y} H${x + w} V${y + h} H${x} Z` },
+    ellipse: { title: "Ellipse", key: "3", hint: "Drag. Shift makes a circle.",
+      path: (x, y, w, h) => { const rx = w / 2, ry = h / 2, cx = x + rx, cy = y + ry;
+        return `M${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`; } },
+    polygon: { title: "Polygon", key: "4", hint: "Click each corner, double-click to finish.",
+      path: (x, y, w, h) => "M" + POLY.map(([u, v]) => `${fmt(x + u * w)} ${fmt(y + v * h)}`).join(" L") + " Z" },
+    star: { title: "Star", key: "5", hint: "Drag to size. Shift keeps it even.",
+      path: (x, y, w, h) => { const cx = x + w / 2, cy = y + h / 2, pts = [];
+        for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? 0.45 : 1;
+          pts.push(`${fmt(cx + Math.cos(a) * w / 2 * k)} ${fmt(cy - Math.sin(a) * h / 2 * k)}`); }
+        return "M" + pts.join(" L") + " Z"; } },
+    heart: { title: "Heart", key: "6", hint: "Drag to size. Shift keeps it even.",
+      path: (x, y, w, h) => { const P = (u, v) => `${fmt(x + u * w)} ${fmt(y + h - v * h)}`;
+        return `M${P(0.5, 0)} C${P(0.38, 0.14)} ${P(0, 0.36)} ${P(0, 0.62)} C${P(0, 0.86)} ${P(0.1, 1)} ${P(0.25, 1)} ` +
+               `C${P(0.4, 1)} ${P(0.5, 0.9)} ${P(0.5, 0.78)} C${P(0.5, 0.9)} ${P(0.6, 1)} ${P(0.75, 1)} ` +
+               `C${P(0.9, 1)} ${P(1, 0.86)} ${P(1, 0.62)} C${P(1, 0.36)} ${P(0.62, 0.14)} ${P(0.5, 0)} Z`; } },
+  };
+  const ORDER = ["freehand", "rectangle", "ellipse", "polygon", "star", "heart"];
+
+  const el = (tag, attrs = {}, parent) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+
+  // ---------- Shape cards ----------
+  const CARD_BOX = {
+    freehand: [62, 34, 276, 232], rectangle: [72, 56, 256, 188], ellipse: [70, 44, 260, 212],
+    polygon: [66, 40, 268, 220], star: [86, 28, 228, 236], heart: [90, 40, 220, 216],
+  };
+  const grid = document.getElementById("shape-grid");
+  ORDER.forEach((id, i) => {
+    const s = SHAPES[id], d = s.path(...CARD_BOX[id]);
+    const card = document.createElement("article");
+    card.className = "card shape-card reveal";
+    card.style.transitionDelay = `${(i % 3) * 70}ms`;
+    const svg = el("svg", { viewBox: "0 0 400 300", "aria-hidden": "true" });
+    const defs = el("defs", {}, svg);
+    const mask = el("mask", { id: `m-card-${id}` }, defs);
+    el("rect", { width: 400, height: 300, fill: "#fff" }, mask);
+    el("path", { d, fill: "#000" }, mask);
+    el("use", { href: "#land", width: 400, height: 300 }, svg);
+    el("rect", { width: 400, height: 300, fill: "#16122b", opacity: 0.42, mask: `url(#m-card-${id})` }, svg);
+    el("path", { d, class: "ants-shadow" }, svg);
+    el("path", { d, class: "ants" }, svg);
+    if (id === "polygon") {
+      const [x, y, w, h] = CARD_BOX[id];
+      POLY.forEach(([u, v], j) => el("circle", { cx: x + u * w, cy: y + v * h, r: j === 0 ? 6 : 4.5, fill: "#fff", stroke: "#0078d7", "stroke-width": 2 }, svg));
+    }
+    card.appendChild(svg);
+    const meta = document.createElement("div");
+    meta.className = "shape-meta";
+    meta.innerHTML = `<kbd>${s.key}</kbd><div><h3>${s.title}</h3><p>${s.hint}</p></div>`;
+    card.appendChild(meta);
+    grid.appendChild(card);
+  });
+
+  // ---------- Step + feature illustrations ----------
+  const blobStep = SHAPES.freehand.path(70, 40, 260, 220);
+  document.querySelector(".step2-line").setAttribute("d", blobStep);
+  document.querySelector(".step2-hole").setAttribute("d", blobStep);
+  document.querySelector(".heart-step").setAttribute("d", SHAPES.heart.path(170, 92, 120, 112));
+  document.querySelector(".star-feature").setAttribute("d", SHAPES.star.path(160, 14, 200, 204));
+
+  const step2 = document.createElement("style");
+  step2.textContent = `
+    .step2-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: s2draw 4s ease-in-out infinite; }
+    .step2-dim { opacity: .22; animation: s2dim 4s ease-in-out infinite; }
+    @keyframes s2draw { 0% { stroke-dashoffset: 1; opacity: 1 } 55%, 88% { stroke-dashoffset: 0; opacity: 1 } 100% { stroke-dashoffset: 0; opacity: 0 } }
+    @keyframes s2dim { 0%, 55% { opacity: .22 } 62%, 88% { opacity: .5 } 100% { opacity: .22 } }`;
+  document.head.appendChild(step2);
+  // The hole only appears once the outline closes.
+  const hole = document.querySelector(".step2-hole");
+  if (!reduceMotion) {
+    const syncHole = () => { const t = (performance.now() % 4000) / 4000; hole.style.opacity = t > 0.56 && t < 0.98 ? 1 : 0; requestAnimationFrame(syncHole); };
+    requestAnimationFrame(syncHole);
+  }
+
+  // Shaky line vs smoothed line (the app's midpoint smoothing).
+  (() => {
+    let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const raw = [];
+    for (let x = 30; x <= 490; x += 7) raw.push([x, 120 + Math.sin(x / 70) * 50 + (rand() - 0.5) * 22]);
+    document.getElementById("jitter").setAttribute("d", "M" + raw.map(p => p.map(fmt).join(" ")).join(" L"));
+    const pts = []; for (let i = 0; i < raw.length; i += 3) pts.push(raw[i]);
+    let d = `M${pts[0][0]} ${fmt(pts[0][1])}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mid = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+      d += ` Q${fmt(pts[i][0])} ${fmt(pts[i][1])} ${fmt(mid[0])} ${fmt(mid[1])}`;
+    }
+    document.getElementById("smooth").setAttribute("d", d);
+    document.getElementById("smooth").setAttribute("transform", "translate(0 38)");
+    document.getElementById("jitter").setAttribute("transform", "translate(0 -20)");
+  })();
+
+  // ---------- Hero animation ----------
+  const $ = id => document.getElementById(id);
+  const toolIcons = $("tool-icons");
+  ORDER.forEach((id, i) => el("path", { d: SHAPES[id].path(217 + i * 30, 22, 16, 14) }, toolIcons));
+
+  const HERO_BOX = {
+    freehand: [52, 90, 312, 244], rectangle: [58, 94, 292, 212], ellipse: [50, 88, 310, 226],
+    polygon: [56, 86, 300, 236], star: [92, 84, 226, 226], heart: [96, 92, 218, 214],
+  };
+  const LOOP = ["freehand", "star", "ellipse", "heart", "polygon", "rectangle"];
+  const drawLine = $("draw-line"), drawShadow = $("draw-shadow"), selAnts = $("sel-ants"), selShadow = $("sel-shadow");
+  const cursor = $("cursor"), cutMove = $("cut-move"), cut = $("cut");
+  let cur = { x: 520, y: 380 };
+
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const tween = (ms, fn, ease = easeInOut) => new Promise(resolve => {
+    const start = performance.now();
+    const frame = now => { const t = Math.min(1, (now - start) / ms); fn(ease(t)); t < 1 ? requestAnimationFrame(frame) : resolve(); };
+    requestAnimationFrame(frame);
+  });
+  const placeCursor = (x, y) => { cur = { x, y }; cursor.style.transform = `translate(${x}px, ${y}px)`; };
+  const moveCursor = (x, y, ms = 600) => { const from = { ...cur }; return tween(ms, t => placeCursor(from.x + (x - from.x) * t, from.y + (y - from.y) * t)); };
+  const show = (node, on) => node.setAttribute("opacity", on ? 1 : 0);
+
+  function staticFrame(id) {
+    const d = SHAPES[id].path(...HERO_BOX[id]);
+    $("hole-shape").setAttribute("d", d);
+    $("dim").setAttribute("opacity", 0.5);
+    [selAnts, selShadow].forEach(p => { p.setAttribute("d", d); show(p, true); });
+    show($("toolbar"), true);
+    placeCursor(330, 300);
+  }
+
+  async function play(id) {
+    const [x, y, w, h] = HERO_BOX[id];
+    const d = SHAPES[id].path(x, y, w, h);
+    $("stage-label").textContent = SHAPES[id].title.toLowerCase();
+    $("tool-hi").setAttribute("x", 212 + ORDER.indexOf(id) * 30);
+
+    // 1. Freeze
+    $("hole-shape").setAttribute("d", "");
+    show($("toolbar"), true); show($("frozen"), true);
+    $("dim").setAttribute("opacity", 0.28);
+    [drawLine, drawShadow].forEach(p => { p.setAttribute("d", d); });
+    const len = drawLine.getTotalLength();
+    [drawLine, drawShadow].forEach(p => { p.style.strokeDasharray = len; p.style.strokeDashoffset = len; p.style.opacity = 1; });
+    const start = drawLine.getPointAtLength(0);
+    await moveCursor(start.x, start.y, 650);
+    show($("frozen"), false);
+
+    // 2. Draw
+    await tween(id === "rectangle" || id === "polygon" ? 1500 : 1900, t => {
+      const off = len * (1 - t);
+      drawLine.style.strokeDashoffset = off; drawShadow.style.strokeDashoffset = off;
+      const p = drawLine.getPointAtLength(len * t); placeCursor(p.x, p.y);
+    }, t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+    // 3. Selection closes: hole + marching ants + action bar
+    $("hole-shape").setAttribute("d", d);
+    $("dim").setAttribute("opacity", 0.5);
+    [drawLine, drawShadow].forEach(p => p.style.opacity = 0);
+    [selAnts, selShadow].forEach(p => { p.setAttribute("d", d); show(p, true); });
+    const barX = Math.min(Math.max(x + w / 2, 130), 470), barY = Math.min(y + h + 10, 400);
+    $("actionbar").setAttribute("transform", `translate(${barX} ${barY})`);
+    show($("actionbar"), true);
+    await wait(450);
+    await moveCursor(barX - 46, barY + 12, 550);
+    const copyBtn = $("copy-btn");
+    copyBtn.setAttribute("fill", "#f0c419"); await wait(140); copyBtn.setAttribute("fill", "#fde351");
+
+    // 4. Copy: the cut-out lifts off and lands on a transparent canvas
+    show($("actionbar"), false);
+    $("cut-shape").setAttribute("d", d);
+    cutMove.style.transition = "none"; cutMove.style.transform = "translate(0px, 0px) scale(1)";
+    show(cut, true);
+    show($("paste"), true);
+    $("dim").setAttribute("opacity", 0.62);
+    [selAnts, selShadow].forEach(p => show(p, false));
+    await wait(60);
+    const cx = x + w / 2, cy = y + h / 2, s = 0.5;
+    const tx = 484 - cx * s, ty = 312 - cy * s;
+    cutMove.style.transition = "transform .9s cubic-bezier(.34,1.3,.64,1)";
+    cutMove.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    moveCursor(540, 400, 700);
+    await wait(700);
+    show($("toast"), true);
+    await wait(1700);
+
+    // 5. Reset
+    ["dim"].forEach(i => $(i).setAttribute("opacity", 0));
+    [$("toast"), $("paste"), cut].forEach(n => show(n, false));
+    await wait(450);
+  }
+
+  let heroVisible = true;
+  new IntersectionObserver(([e]) => heroVisible = e.isIntersecting).observe($("hero-svg"));
+
+  if (reduceMotion) {
+    staticFrame("freehand");
+  } else {
+    (async () => {
+      await wait(500);
+      for (let i = 0; ; i = (i + 1) % LOOP.length) {
+        while (!heroVisible || document.hidden) await wait(400);
+        await play(LOOP[i]);
+      }
+    })();
+  }
+
+  // ---------- Recommend the visitor's OS ----------
+  const ua = navigator.userAgent;
+  const isWin = /Windows/i.test(ua), isMac = /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad/i.test(ua);
+  if (isWin || isMac) {
+    document.getElementById(isWin ? "dl-win" : "dl-mac").classList.add("recommended");
+    if (isWin) {
+      // Put Windows first in the hero and make it the primary button.
+      const ctas = document.querySelector(".hero-ctas");
+      const win = ctas.querySelector('[data-os="win"]'), mac = ctas.querySelector('[data-os="mac"]');
+      ctas.insertBefore(win, mac);
+      win.querySelector(".btn").classList.remove("light");
+      mac.querySelector(".btn").classList.add("light");
+    }
+  }
+
+  // ---------- Scroll reveal ----------
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".reveal").forEach(n => io.observe(n));
+
+  document.getElementById("year").textContent = new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

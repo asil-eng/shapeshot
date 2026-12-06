@@ -22,6 +22,15 @@ It works across multiple monitors, smooths shaky freehand lines, and remembers y
 
 ## Downloads
 
-GitHub Actions builds both apps on every push: open **Actions**, pick the latest **macOS build** or **Windows build** run, and download the file under **Artifacts**.
+Grab the latest version from the [Releases](../../releases/latest) page:
+`ShapeShot-macos.zip` (macOS 14+, Apple Silicon & Intel) or `ShapeShot-windows-x64.exe` (Windows 10/11).
 
-See each folder's README for build instructions.
+To publish a release, push a version tag: `git tag v0.1.0 && git push origin v0.1.0`.
+GitHub Actions then builds both apps and attaches them to a new release.
+
+## Website
+
+The landing page lives in [`docs/`](docs/) as a single `index.html`, ready for GitHub Pages
+(Settings → Pages → Deploy from branch → `main` / `docs`). Its download buttons link to the latest release.
+
+See each platform folder's README for build instructions.
