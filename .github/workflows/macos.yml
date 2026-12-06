@@ -1,0 +1,25 @@
+name: macOS build
+
+on:
+  push:
+    paths: ["macos/**", ".github/workflows/macos.yml"]
+  pull_request:
+    paths: ["macos/**", ".github/workflows/macos.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build app bundle
+        run: macos/scripts/build-app.sh
+
+      - name: Zip app
+        run: cd macos/build && ditto -c -k --keepParent ShapeShot.app ShapeShot-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShapeShot-macos
+          path: macos/build/ShapeShot-macos.zip
