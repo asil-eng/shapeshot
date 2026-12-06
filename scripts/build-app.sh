@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Builds ShapeShot.app into ./build
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+swift build -c release
+BIN="$(swift build -c release --show-bin-path)/ShapeShot"
+
+APP="build/ShapeShot.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/ShapeShot"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+
+# Ad-hoc signature so macOS can remember the Screen Recording permission.
+codesign --force --sign - "$APP"
+
+echo "Built $APP"
+echo "Run it with: open $APP"
