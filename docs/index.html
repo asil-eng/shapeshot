@@ -9,6 +9,15 @@
 <meta property="og:description" content="Draw any outline on your screen and get a transparent PNG. Free for Mac and Windows." />
 <meta property="og:image" content="logo.png" />
 <link rel="icon" type="image/png" href="favicon.png" />
+<script>
+  // Apply the saved theme (or the system's) before the page paints.
+  (() => {
+    let theme = null;
+    try { theme = localStorage.getItem("theme"); } catch (e) {}
+    if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -32,13 +41,53 @@
     --squish: 30% / 200%;
     --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --card-shadow: 0 1px 0 var(--cream-deep), 0 18px 40px -24px rgba(60, 50, 10, 0.35);
+    --surface: #ffffff;
+    --dots: rgba(0, 0, 0, 0.07);
+    color-scheme: light;
   }
+
+  /* ---------- Dark theme ---------- */
+  html[data-theme="dark"] {
+    --bg: #11100e;
+    --ink: #f3f1ea;
+    --ink-soft: #a5a294;
+    --cream: #1c1b18;
+    --cream-2: #24221e;
+    --line: #322f28;
+    --cream-deep: #050504;
+    --surface: #181715;
+    --dots: rgba(255, 255, 255, 0.06);
+    --card-shadow: 0 1px 0 #000, 0 0 0 1px #24221d, 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+    color-scheme: dark;
+  }
+  html[data-theme="dark"] .hero { box-shadow: 0 0 0 1px #24221d, 0 30px 80px -30px rgba(0, 0, 0, 0.9); }
+  html[data-theme="dark"] h2 .mark { background: none; color: var(--yellow); }
+  html[data-theme="dark"] .lasso-word .fill { opacity: 0.16; }
+  html[data-theme="dark"] .btn.light {
+    color: var(--ink);
+    background: linear-gradient(180deg, #2c2a26 0%, #1c1b18 100%);
+    box-shadow: 0 0 0 1px #3a372f, 0 2px 0 #000, 0 10px 20px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  html[data-theme="dark"] .frame::before { border-color: rgba(255, 255, 255, 0.45); }
+  html[data-theme="dark"] .frame .dot { background: #11100e; box-shadow: 0 0 0 1.5px var(--ink); }
+  html[data-theme="dark"] .card.yellow { background: linear-gradient(180deg, #2b2713, #3b3313); }
+  html[data-theme="dark"] .card.mint { background: linear-gradient(180deg, #142119, #1b3122); }
+  html[data-theme="dark"] .card.purple { background: linear-gradient(180deg, #1c1828, #29203f); }
+  html[data-theme="dark"] .chip { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+  html[data-theme="dark"] .big-icon { background: var(--ink); color: #0a0a0a; }
+  html[data-theme="dark"] .dl .tag { color: var(--bg); }
+  html[data-theme="dark"] .cta { box-shadow: inset 0 0 0 1px #2a2822; background: #070706; }
+  html[data-theme="dark"] .shortcut-list li { border-bottom-color: rgba(255, 255, 255, 0.12); }
+  html[data-theme="dark"] .monitor-art { background: rgba(0, 0, 0, 0.25) !important; }
+  #smooth { stroke: var(--ink); }
+  .ink-text { fill: var(--ink); }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { scroll-behavior: smooth; }
   body {
-    background: var(--bg);
-    background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1px);
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dots) 1px, transparent 1px);
+    transition: background-color 0.4s ease, color 0.4s ease;
     background-size: 22px 22px;
     font-family: "Funnel Display", system-ui, sans-serif;
     color: var(--ink);
@@ -50,7 +99,7 @@
   img, svg { display: block; }
   .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
   .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px); }
-  .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; border-radius: 8px; z-index: 100; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; border-radius: 8px; z-index: 100; }
   .skip:focus { left: 8px; }
 
   /* ---------- Buttons ---------- */
@@ -128,13 +177,119 @@
   .gh-star .star { color: var(--yellow); transition: transform 0.4s var(--spring); }
   .gh-star:hover .star { transform: rotate(72deg) scale(1.15); }
   .gh-star .count { min-width: 22px; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font: 600 12px "JetBrains Mono", monospace; text-align: center; }
+  /*
+    From Uiverse.io by csemszepp - https://uiverse.io/csemszepp/witty-fly-56
+    MIT License, Copyright (c) codepen.io/ykadosh/pen/jOwjmJe
+    Adapted: class names scoped to .theme-switch, sized for the nav (shadows scaled
+    from the 15rem original), and the checkbox kept focusable for keyboard users.
+    Checked = light mode (the warm lamp is lit).
+  */
+  .theme-switch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 4px;
+    --hue: 220deg;
+    --width: 5rem;
+    --accent-hue: 22deg;
+    --duration: 0.6s;
+    --easing: cubic-bezier(1, 0, 1, 1);
+  }
+  .theme-switch__input {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .theme-switch__track {
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    width: var(--width);
+    height: calc(var(--width) / 2.5);
+    border-radius: var(--width);
+    background: hsl(var(--hue) 20% 88%);
+    box-shadow: inset 3.5px 3.5px 3.5px hsl(var(--hue) 20% 72%),
+      inset -3.5px -3.5px 3.5px hsl(var(--hue) 20% 96%);
+  }
+  .theme-switch__input:focus-visible + .theme-switch__track { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  .theme-switch__indicator {
+    position: absolute;
+    width: 40%;
+    height: 60%;
+    transition: all var(--duration) var(--easing);
+    box-shadow: inset 0 0 1px hsl(var(--hue) 20% 15% / 60%),
+      inset 0 0 1.5px 1px hsl(var(--hue) 20% 15% / 60%),
+      inset 0 0 2.5px 1px hsl(var(--hue) 20% 45% / 60%);
+  }
+  .theme-switch__indicator--left {
+    --hue: var(--accent-hue);
+    overflow: hidden;
+    left: 10%;
+    border-radius: 100px 0 0 100px;
+    background: linear-gradient(180deg, hsl(calc(var(--accent-hue) + 20deg) 95% 80%) 10%, hsl(calc(var(--accent-hue) + 20deg) 100% 60%) 30%, hsl(var(--accent-hue) 90% 50%) 60%, hsl(var(--accent-hue) 90% 60%) 75%, hsl(var(--accent-hue) 90% 50%));
+  }
+  .theme-switch__indicator--left::after {
+    content: '';
+    position: absolute;
+    opacity: 0.6;
+    width: 100%;
+    height: 100%;
+  }
+  .theme-switch__indicator--right {
+    right: 10%;
+    border-radius: 0 100px 100px 0;
+    background-image: linear-gradient(180deg, hsl(var(--hue) 20% 95%), hsl(var(--hue) 20% 65%) 60%, hsl(var(--hue) 20% 70%) 70%, hsl(var(--hue) 20% 65%));
+  }
+  .theme-switch__knob {
+    position: absolute;
+    z-index: 1;
+    width: 55%;
+    height: 80%;
+    left: 5%;
+    border-radius: 100px;
+    background-image: linear-gradient(160deg, hsl(var(--hue) 20% 95%) 40%, hsl(var(--hue) 20% 65%) 70%);
+    transition: all var(--duration) var(--easing);
+    box-shadow: 1px 1px 1.5px hsl(var(--hue) 18% 50% / 80%),
+      1px 1px 3px hsl(var(--hue) 18% 50% / 40%),
+      3px 6px 4px hsl(var(--hue) 18% 20% / 40%),
+      6px 9px 10px hsl(var(--hue) 18% 10% / 50%);
+  }
+  .theme-switch__knob::before,
+  .theme-switch__knob::after {
+    content: '';
+    position: absolute;
+    top: 10%;
+    width: 41%;
+    height: 80%;
+    border-radius: 100%;
+  }
+  .theme-switch__knob::before {
+    left: 5%;
+    box-shadow: inset 1px 1px 2px hsl(var(--hue) 20% 85%);
+    background-image: linear-gradient(-50deg, hsl(var(--hue) 20% 95%) 20%, hsl(var(--hue) 20% 85%) 80%);
+  }
+  .theme-switch__knob::after {
+    right: 5%;
+    box-shadow: inset 1px 1px 3px hsl(var(--hue) 20% 70%);
+    background-image: linear-gradient(-50deg, hsl(var(--hue) 20% 95%) 20%, hsl(var(--hue) 20% 75%) 80%);
+  }
+  .theme-switch__input:checked ~ .theme-switch__knob { left: 40%; }
+  .theme-switch__input:not(:checked) ~ .theme-switch__indicator--left,
+  .theme-switch__input:checked ~ .theme-switch__indicator--right {
+    box-shadow: inset 0 0 2px hsl(var(--hue) 20% 15% / 100%),
+      inset 7px 7px 4px hsl(var(--hue) 20% 15% / 100%),
+      inset 7px 7px 5px hsl(var(--hue) 20% 45% / 100%);
+  }
+
   @media (max-width: 780px) { .nav-links { display: none; } }
+  @media (max-width: 520px) { .theme-switch { --width: 4rem; } .brand { font-size: 0; gap: 0; } }
   @media (max-width: 460px) { .gh-star .label { display: none; } .brand { padding-right: 8px; } }
 
   /* ---------- Hero ---------- */
   .hero {
     margin: 100px auto 0; max-width: 1280px;
-    background: #fff; border-radius: 32px;
+    background: var(--surface); border-radius: 32px;
+    transition: background-color 0.4s ease;
     box-shadow: 0 18px 70px -14px rgba(92, 82, 24, 0.22), 0 40px 90px -40px rgba(15, 15, 15, 0.3), inset 0 -14px 26px -6px rgba(92, 82, 30, 0.1);
     display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px);
     padding: clamp(28px, 5vw, 64px); align-items: center;
@@ -187,7 +342,7 @@
   .section-head p { margin-top: 20px; font-size: 18px; color: var(--ink-soft); max-width: 600px; }
   .section-head.center p { margin-left: auto; margin-right: auto; }
 
-  .card { background: #fff; border-radius: 26px; box-shadow: var(--card-shadow); }
+  .card { background: var(--surface); border-radius: 26px; box-shadow: var(--card-shadow); transition: background-color 0.4s ease; }
 
   /* Shapes */
   .shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
@@ -203,7 +358,7 @@
   kbd {
     display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 8px;
     font: 600 13px "JetBrains Mono", monospace; color: var(--ink);
-    background: linear-gradient(180deg, #fff, var(--cream-2)); border-radius: 8px;
+    background: linear-gradient(180deg, var(--surface), var(--cream-2)); border-radius: 8px;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14), 0 2px 0 var(--cream-deep);
   }
 
@@ -222,7 +377,7 @@
   .keycap {
     width: 74px; height: 74px; border-radius: 16px; display: grid; place-items: center;
     font: 600 30px "Funnel Display", system-ui; color: var(--ink);
-    background: linear-gradient(180deg, #fff 0%, var(--cream-2) 100%);
+    background: linear-gradient(180deg, var(--surface) 0%, var(--cream-2) 100%);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 5px 0 var(--cream-deep), 0 12px 18px -10px rgba(0, 0, 0, 0.35);
     animation: press 3.2s ease-in-out infinite;
   }
@@ -279,7 +434,7 @@
 
   /* FAQ */
   .faq { max-width: 860px; margin: 0 auto; display: grid; gap: 10px; }
-  .faq details { background: #fff; border-radius: 18px; box-shadow: var(--card-shadow); padding: 4px 22px; }
+  .faq details { background: var(--surface); border-radius: 18px; box-shadow: var(--card-shadow); padding: 4px 22px; }
   .faq summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
   .faq summary::-webkit-details-marker { display: none; }
   .faq summary::after { content: "+"; font: 500 22px "JetBrains Mono", monospace; color: var(--ink-soft); transition: transform 0.3s var(--spring); }
@@ -360,6 +515,17 @@
       <svg class="star" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .9l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.3 3.5 14.7l.9-5L.8 6.2l5-.7z"/></svg>
       <span class="count" id="gh-stars">★</span>
     </a>
+    <!-- From Uiverse.io by csemszepp - https://uiverse.io/csemszepp/witty-fly-56
+         MIT License, Copyright (c) codepen.io/ykadosh/pen/jOwjmJe -->
+    <div class="theme-switch">
+      <label class="theme-switch__track" title="Switch light / dark mode">
+        <input class="theme-switch__input" id="theme-toggle" type="checkbox" role="switch" aria-label="Light mode" checked />
+        <div class="theme-switch__indicator theme-switch__indicator--left"></div>
+        <div class="theme-switch__indicator theme-switch__indicator--right"></div>
+        <div class="theme-switch__knob"></div>
+      </label>
+      <script>document.getElementById("theme-toggle").checked = document.documentElement.dataset.theme !== "dark";</script>
+    </div>
     <a class="btn sm" href="#download">Download</a>
   </div>
 </header>
@@ -580,16 +746,16 @@
           <div class="bento-art">
             <svg viewBox="0 0 520 240" aria-hidden="true" id="smooth-art">
               <path id="jitter" d="" fill="none" stroke="#b9b2a0" stroke-width="2" stroke-linejoin="round" />
-              <path id="smooth" d="" fill="none" stroke="#0a0a0a" stroke-width="3.5" stroke-linecap="round" />
+              <path id="smooth" d="" fill="none" stroke-width="3.5" stroke-linecap="round" />
               <text x="24" y="40" font-family="JetBrains Mono, monospace" font-size="11" fill="#8f8a7a">your hand</text>
-              <text x="24" y="214" font-family="JetBrains Mono, monospace" font-size="11" fill="#0a0a0a">ShapeShot</text>
+              <text class="ink-text" x="24" y="214" font-family="JetBrains Mono, monospace" font-size="11">ShapeShot</text>
             </svg>
           </div>
         </article>
         <article class="card span-2 yellow reveal">
           <h3>Every monitor</h3>
           <p>All your screens freeze together. Draw on whichever one has what you need.</p>
-          <div class="bento-art" style="background: rgba(255,255,255,.55)">
+          <div class="bento-art monitor-art" style="background: rgba(255,255,255,.55)">
             <svg viewBox="0 0 320 180" aria-hidden="true">
               <defs>
                 <mask id="m-mon"><rect width="320" height="180" fill="#fff" /><ellipse cx="96" cy="72" rx="44" ry="32" fill="#000" /></mask>
@@ -987,6 +1153,23 @@
   document.querySelectorAll(".reveal").forEach(n => io.observe(n));
 
   document.getElementById("year").textContent = new Date().getFullYear();
+
+  // ---------- Light / dark toggle ----------
+  const toggle = document.getElementById("theme-toggle");
+  toggle.checked = document.documentElement.dataset.theme !== "dark";
+  toggle.addEventListener("change", () => {
+    const theme = toggle.checked ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("theme", theme); } catch (e) {}
+  });
+  // Follow the system setting until the visitor picks a theme themselves.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
+    let saved = null;
+    try { saved = localStorage.getItem("theme"); } catch (err) {}
+    if (saved) return;
+    document.documentElement.dataset.theme = e.matches ? "dark" : "light";
+    toggle.checked = !e.matches;
+  });
 
   // ---------- Live GitHub star count ----------
   fetch("https://api.github.com/repos/asil-eng/shapeshot")
