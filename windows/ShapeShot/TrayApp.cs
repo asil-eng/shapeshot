@@ -77,36 +77,13 @@ internal sealed class TrayApp : IDisposable
         }
     }
 
-    /// <summary>Draws the tray icon: a dashed lasso on a blue tile.</summary>
+    /// <summary>Loads the app icon embedded in the exe, at the tray's size.</summary>
     private static Drawing.Icon CreateIcon()
     {
-        using var bitmap = new Drawing.Bitmap(32, 32);
-        using (var g = Drawing.Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.Clear(Drawing.Color.Transparent);
-            using var tile = new Drawing.SolidBrush(Drawing.Color.FromArgb(0, 120, 215));
-            using var tilePath = RoundedRect(new Drawing.RectangleF(1, 1, 30, 30), 7);
-            g.FillPath(tile, tilePath);
-            using var pen = new Drawing.Pen(Drawing.Color.White, 2.5f)
-            {
-                DashStyle = Drawing.Drawing2D.DashStyle.Dash,
-            };
-            g.DrawEllipse(pen, 7, 7, 18, 18);
-        }
-        return Drawing.Icon.FromHandle(bitmap.GetHicon());
-    }
-
-    private static Drawing.Drawing2D.GraphicsPath RoundedRect(Drawing.RectangleF r, float radius)
-    {
-        var path = new Drawing.Drawing2D.GraphicsPath();
-        float d = radius * 2;
-        path.AddArc(r.X, r.Y, d, d, 180, 90);
-        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
+        using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("ShapeShot.ico");
+        return stream != null
+            ? new Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize)
+            : Drawing.SystemIcons.Application;
     }
 
     public void Dispose()

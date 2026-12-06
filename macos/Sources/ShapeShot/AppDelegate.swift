@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "scissors", accessibilityDescription: "ShapeShot")
+        statusItem.button?.image = NSImage(systemSymbolName: "lasso", accessibilityDescription: "ShapeShot")
 
         let menu = NSMenu()
 

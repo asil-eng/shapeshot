@@ -1,4 +1,6 @@
-# ShapeShot
+<p align="center"><img src="assets/logo.png" width="160" alt="ShapeShot logo"></p>
+
+<h1 align="center">ShapeShot</h1>
 
 Take screenshots in **any shape**: draw a freehand outline around exactly what you want, or use a rectangle, ellipse, polygon, star or heart.
 The area outside the shape is transparent in the resulting PNG.

@@ -9,6 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>ShapeShot.ico</ApplicationIcon>
     <AssemblyName>ShapeShot</AssemblyName>
     <RootNamespace>ShapeShot</RootNamespace>
     <Version>0.1.0</Version>
@@ -16,5 +17,9 @@
     <!-- Lets the project be restored/built from macOS or Linux too. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="ShapeShot.ico" LogicalName="ShapeShot.ico" />
+  </ItemGroup>
 
 </Project>
