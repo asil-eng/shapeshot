@@ -337,10 +337,7 @@
       <rect width="16" height="16" fill="#ffffff" /><rect width="8" height="8" fill="#e6e2d6" /><rect x="8" y="8" width="8" height="8" fill="#e6e2d6" />
     </pattern>
     <symbol id="land" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
-      <rect width="400" height="300" fill="url(#g-sky)" />
-      <circle cx="272" cy="92" r="34" fill="#fff1c4" />
-      <path d="M0 196 C 60 150 120 140 186 182 S 300 236 400 206 V300 H0 Z" fill="url(#g-hill-a)" />
-      <path d="M0 268 C 90 236 160 180 250 156 S 360 132 400 118 V300 H0 Z" fill="url(#g-hill-b)" />
+      <image href="screen.jpg" width="400" height="300" preserveAspectRatio="xMidYMid slice" />
     </symbol>
     <filter id="f-lift" x="-30%" y="-30%" width="160%" height="170%">
       <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#2a1f00" flood-opacity="0.35" />
@@ -805,7 +802,7 @@
     el("rect", { width: 400, height: 300, fill: "#fff" }, mask);
     el("path", { d, fill: "#000" }, mask);
     el("use", { href: "#land", width: 400, height: 300 }, svg);
-    el("rect", { width: 400, height: 300, fill: "#16122b", opacity: 0.42, mask: `url(#m-card-${id})` }, svg);
+    el("rect", { width: 400, height: 300, fill: "#05040a", opacity: 0.6, mask: `url(#m-card-${id})` }, svg);
     el("path", { d, class: "ants-shadow" }, svg);
     el("path", { d, class: "ants" }, svg);
     if (id === "polygon") {
