@@ -2,6 +2,12 @@
 
 <h1 align="center">ShapeShot</h1>
 
+<p align="center">
+  <a href="https://asil-eng.github.io/shapeshot/"><b>🌐 Website</b></a> ·
+  <a href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-macos.zip">Download for Mac</a> ·
+  <a href="https://github.com/asil-eng/shapeshot/releases/latest/download/ShapeShot-windows-x64.exe">Download for Windows</a>
+</p>
+
 Take screenshots in **any shape**: draw a freehand outline around exactly what you want, or use a rectangle, ellipse, polygon, star or heart.
 The area outside the shape is transparent in the resulting PNG.
 
@@ -30,7 +36,9 @@ GitHub Actions then builds both apps and attaches them to a new release.
 
 ## Website
 
-The landing page lives in [`docs/`](docs/) as a single `index.html`, ready for GitHub Pages
-(Settings → Pages → Deploy from branch → `main` / `docs`). Its download buttons link to the latest release.
+Live at **https://asil-eng.github.io/shapeshot/**
+
+The landing page lives in [`docs/`](docs/) as a single `index.html`, served by GitHub Pages
+from `main` / `docs`. Its download buttons link to the latest release.
 
 See each platform folder's README for build instructions.
